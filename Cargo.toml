@@ -1,0 +1,21 @@
+[package]
+name = "nocturne"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+gpui = "0.2.2"
+rodio = { version = "0.21.1", default-features = false, features = ["playback", "symphonia-all"] }
+lofty = "0.22"
+walkdir = "2"
+dirs = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.9"
+anyhow = "1"
+glam = "0.30"
+ttf-parser = "0.25"
+libc = "=0.2.189" # newer libc removed ENOATTR, used by GPUI via xattr 0.2
+
+[profile.dev]
+debug = 0
