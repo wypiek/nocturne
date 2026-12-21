@@ -4,6 +4,19 @@ A local music player in Rust and GPUI, styled after the 2008 Xbox 360 NXE dashbo
 
 ![Nocturne playing Static Bloom on the Linux desktop](docs/dashboard.png)
 
+## Install
+
+Download the artifact for your system from the latest successful [Windows](https://github.com/wypiek/nocturne/actions/workflows/windows.yml), [macOS](https://github.com/wypiek/nocturne/actions/workflows/macos.yml) or [Linux](https://github.com/wypiek/nocturne/actions/workflows/linux.yml) build. GitHub requires a signed-in account for workflow downloads. Unzip the artifact, then follow the instructions for your system.
+
+| Platform | Installation |
+| --- | --- |
+| Windows x64 | Run the Setup EXE. The installer adds Nocturne to your Start menu and installs it for your account. |
+| macOS on Apple silicon or Intel | Open the universal DMG and drag Nocturne into Applications. |
+| Ubuntu or Debian x86-64 | Run `sudo apt install ./nocturne_0.1.0-1_amd64.deb` in the download directory. |
+| Fedora x86-64 | Run `sudo dnf install ./nocturne-0.1.0-1.x86_64.rpm` in the download directory. |
+
+The Windows installer is unsigned. The macOS app has an ad hoc signature and has not been notarized by Apple. Your system may warn you when you first open these downloads.
+
 ## Start listening
 
 Press **Space** to play. Click a cover to bring it forward and start that track. Use the stacked menu at the upper left to change sections. Select **Visualizer** for a full-window animation. Click the scene name to cycle through Drift, Orbit and Pulse.
@@ -43,9 +56,13 @@ For an exact match, put a public HTTPS image URL for the track or its album fold
 }
 ```
 
-## Linux
+## Building on Windows
 
-For the prebuilt x86-64 archive, unpack it and run `./nocturne`. It was built on Debian 13 and requires glibc 2.39 or newer. You need a graphical desktop with Vulkan support, ALSA output (including PipeWire or PulseAudio through ALSA), libxcb, libxkbcommon and libxkbcommon-x11. Use a source build if your distribution ships an older glibc.
+Install stable Rust with the x64 MSVC toolchain, Visual Studio C++ Build Tools, a Windows SDK containing `fxc.exe` and Inno Setup 6.3 or later. Run `./package-windows.ps1` from PowerShell. It builds a release executable and compiles the installer in `target/release`. To run directly from source, use `cargo run --release --locked`.
+
+## Building on Linux
+
+You need a graphical desktop with Vulkan support and ALSA output. PipeWire or PulseAudio with an ALSA plugin works too.
 
 For a source build, install current stable Rust with rustup. On Debian or Ubuntu, install the development packages and run the following from the source directory.
 
@@ -59,16 +76,18 @@ cargo build --release --locked
 
 Omit the Music path to start with the demo selection. GPUI supports X11 and Wayland. Systems without a working Vulkan driver may need the appropriate GPU vendor driver or Mesa Vulkan drivers.
 
-## macOS
+To package a build on Debian or Ubuntu, install `desktop-file-utils`, `imagemagick` and `rpm`, then run `./package-linux.sh`. The script makes a DEB in `target/release` and adds an RPM when `rpmbuild` is available. The minimum glibc version depends on the build host.
 
-Install current stable Rust and Xcode. Select Xcode as your active developer directory and check that `xcrun -sdk macosx metal -v` finds the Metal compiler. On versions of Xcode that distribute it separately, use `xcodebuild -downloadComponent MetalToolchain`.
+## Building on macOS
+
+Install stable Rust and Xcode. Select Xcode as your active developer directory and run the following commands. GPUI compiles the Metal shaders at runtime.
 
 ```sh
 ./package-macos.sh
 open target/release/Nocturne.app
 ```
 
-The script builds for the Mac running it and creates a local, ad-hoc signed app you can copy to Applications. To run directly from a terminal, use `cargo run --release --locked`.
+This creates an ad hoc signed app and a DMG for the current Mac. To build for both Apple silicon and Intel, run `rustup target add aarch64-apple-darwin x86_64-apple-darwin` followed by `./package-macos.sh --universal`.
 
 ## Controls
 
@@ -91,7 +110,7 @@ The script builds for the Mac running it and creates a local, ad-hoc signed app 
 
 ## Local data and development
 
-The app keeps the library index, queue, selection, volume, repeat, shuffle, Discord preference and last scene in a local JSON file. It references the original paths. If you move a file, remove the old entry and import the new location. On Linux the file lives under `$XDG_DATA_HOME/nocturne/library.json`, normally `~/.local/share/nocturne/library.json`. On macOS it lives under `~/Library/Application Support/nocturne/library.json`. Local playback requires no account or internet connection.
+The app keeps the library index, queue, selection, volume, repeat, shuffle, Discord preference and last scene in a local JSON file. It references the original paths. If you move a file, remove the old entry and import the new location. On Windows the file lives under `%LOCALAPPDATA%\nocturne\library.json`. On Linux it lives under `$XDG_DATA_HOME/nocturne/library.json`, normally `~/.local/share/nocturne/library.json`. On macOS it lives under `~/Library/Application Support/nocturne/library.json`. Local playback requires no account or internet connection.
 
 ```sh
 cargo test --locked

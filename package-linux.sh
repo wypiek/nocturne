@@ -3,16 +3,18 @@ set -euo pipefail
 cd "$(dirname "$0")"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 out="${CARGO_TARGET_DIR:-target}/release"
-stage=$(mktemp -d)
-trap 'rm -rf "$stage"' EXIT
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+stage="$work/image"
+install -d -m755 "$stage"
 arch=$(dpkg --print-architecture)
 cargo build --locked --release
 desktop-file-validate packaging/Nocturne.desktop
 install -Dm755 "$out/nocturne" "$stage/usr/bin/nocturne"
 strip --strip-unneeded "$stage/usr/bin/nocturne"
 install -Dm644 packaging/Nocturne.desktop "$stage/usr/share/applications/Nocturne.desktop"
-install -Dm644 assets/icon.png "$stage/usr/share/icons/hicolor/512x512/apps/Nocturne.png"
-mogrify -resize 512x512 "$stage/usr/share/icons/hicolor/512x512/apps/Nocturne.png"
+convert assets/icon.png -resize 512x512 "$work/Nocturne.png"
+install -Dm644 "$work/Nocturne.png" "$stage/usr/share/icons/hicolor/512x512/apps/Nocturne.png"
 install -d "$stage/usr/share/doc/nocturne"
 install -m644 assets/*-OFL.txt "$stage/usr/share/doc/nocturne/"
 
@@ -34,7 +36,7 @@ Description: Local music player with animated ASCII visualizers
 CONTROL
 dpkg-deb --root-owner-group -Zxz -z6 --build "$stage" "$out/nocturne_${version}-1_${arch}.deb"
 if command -v rpmbuild >/dev/null; then
-    rpmbuild -bb --define "_topdir $stage/build" \
+    rpmbuild -bb --define "_dbpath $work/rpmdb" --define "_topdir $work/build" \
         --define "staged $stage" --define "app_version $version" packaging/nocturne.spec
-    cp "$stage"/build/RPMS/*/nocturne-*.rpm "$out/"
+    cp "$work"/build/RPMS/*/nocturne-*.rpm "$out/"
 fi
