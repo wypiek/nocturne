@@ -3,19 +3,27 @@
 use super::APPLICATION_ID;
 use anyhow::{Result, bail, ensure};
 use serde_json::{Value, json};
+#[cfg(unix)]
 use std::{
     env,
-    io::{BufRead, BufReader, ErrorKind, Read, Write},
     os::unix::{fs::MetadataExt, net::UnixStream},
     path::PathBuf,
+};
+use std::{
+    io::{BufRead, BufReader, ErrorKind, Read, Write},
     time::Duration,
 };
+#[cfg(unix)]
+type Stream = UnixStream;
+#[cfg(windows)]
+use super::pipe::Pipe as Stream;
 
 pub(super) struct Client {
-    socket: BufReader<UnixStream>,
+    socket: BufReader<Stream>,
     nonce: u64,
 }
 
+#[cfg(unix)]
 fn sockets() -> impl Iterator<Item = PathBuf> {
     let mut dirs = Vec::new();
     for var in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"] {
@@ -41,6 +49,7 @@ fn sockets() -> impl Iterator<Item = PathBuf> {
 }
 
 impl Client {
+    #[cfg(unix)]
     pub fn connect() -> Option<Self> {
         // Shared temp directories can contain another login's Discord socket.
         // SAFETY: geteuid has no arguments or preconditions.
@@ -51,7 +60,15 @@ impl Client {
             .find_map(|s| Self::handshake(s).ok())
     }
 
-    fn handshake(stream: UnixStream) -> Result<Self> {
+    #[cfg(windows)]
+    pub fn connect() -> Option<Self> {
+        (0..10)
+            .filter_map(|index| Stream::open(index).ok())
+            .find_map(|s| Self::handshake(s).ok())
+    }
+
+    fn handshake(stream: Stream) -> Result<Self> {
+        #[cfg(unix)]
         stream.set_write_timeout(Some(Duration::from_secs(1)))?;
         stream.set_read_timeout(Some(Duration::from_secs(2)))?;
         let mut client = Self {
@@ -122,7 +139,7 @@ impl Client {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::thread;

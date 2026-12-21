@@ -1,5 +1,7 @@
 mod artwork;
 mod ipc;
+#[cfg(windows)]
+mod pipe;
 
 use crate::library::Library;
 use artwork::{Catalog, Overrides, Query};

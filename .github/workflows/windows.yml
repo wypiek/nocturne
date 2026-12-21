@@ -1,0 +1,45 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/windows.yml, package-windows.iss, package-windows.ps1]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
+      CARGO_PROFILE_RELEASE_STRIP: debuginfo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Locate Inno Setup
+        run: |
+          $base = [Environment]::GetFolderPath('ProgramFilesX86')
+          if (!(Test-Path "$base\Inno Setup 6\ISCC.exe") -and !(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+      - run: ./package-windows.ps1
+      - name: Test silent installation and removal
+        run: |
+          $setup = (Get-ChildItem 'target\release\Nocturne-*-Setup.exe').FullName
+          $dest = "$env:RUNNER_TEMP\Nocturne Test"
+          $argsList = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=""$dest""")
+          $result = Start-Process $setup -ArgumentList $argsList -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw 'Install failed.' }
+          if ((Get-FileHash "$dest\Nocturne.exe").Hash -ne (Get-FileHash 'target\release\nocturne.exe').Hash) {
+            throw 'Installed binary is different.'
+          }
+          $result = Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($result.ExitCode -ne 0 -or (Test-Path "$dest\Nocturne.exe")) { throw 'Uninstall failed.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nocturne-Windows
+          path: target/release/Nocturne-*-Setup.exe
+          if-no-files-found: error

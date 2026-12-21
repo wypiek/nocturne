@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod audio;
 mod cover;
 mod discord;
@@ -550,7 +552,7 @@ fn main() {
                 window_min_size: Some(size(px(720.), px(510.))),
                 titlebar: Some(TitlebarOptions {
                     title: Some("Nocturne".into()),
-                    appears_transparent: true,
+                    appears_transparent: !cfg!(windows),
                     traffic_light_position: Some(point(px(18.), px(29.))),
                 }),
                 window_decorations: Some(WindowDecorations::Client),

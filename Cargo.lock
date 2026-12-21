@@ -3529,6 +3529,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
+ "embed-resource",
  "glam",
  "gpui",
  "image",
@@ -3541,6 +3542,7 @@ dependencies = [
  "tempfile",
  "ttf-parser 0.25.1",
  "walkdir",
+ "windows-sys 0.61.2",
  "zed-reqwest",
 ]
 
