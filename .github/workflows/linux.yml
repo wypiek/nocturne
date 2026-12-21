@@ -1,0 +1,44 @@
+name: Linux installers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/linux.yml, package-linux.sh, 'packaging/**']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y pkg-config libasound2-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libxcb1-dev libxcb-xkb-dev libwayland-dev libfontconfig1-dev libvulkan1 \
+            desktop-file-utils imagemagick rpm
+      - run: ./package-linux.sh
+      - name: Check packages and test installation
+        run: |
+          sudo apt-get install -y ./target/release/nocturne_*.deb
+          desktop-file-validate /usr/share/applications/Nocturne.desktop
+          test -x /usr/bin/nocturne
+          ! ldd /usr/bin/nocturne | grep 'not found'
+          rpm -qpi target/release/nocturne-*.rpm
+          rpm2cpio target/release/nocturne-*.rpm | cpio -i --to-stdout ./usr/bin/nocturne | cmp /usr/bin/nocturne -
+          sudo apt-get remove -y nocturne
+          test ! -f /usr/bin/nocturne
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nocturne-Linux
+          path: |
+            target/release/nocturne_*.deb
+            target/release/nocturne-*.rpm
+          if-no-files-found: error
