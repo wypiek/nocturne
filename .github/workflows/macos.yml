@@ -1,0 +1,29 @@
+name: macOS installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/macos.yml, package-macos.sh]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
+      CARGO_PROFILE_RELEASE_STRIP: debuginfo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: ./package-macos.sh --universal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nocturne-macOS
+          path: target/release/Nocturne-*.dmg
+          if-no-files-found: error
