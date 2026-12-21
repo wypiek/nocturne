@@ -163,7 +163,15 @@ impl Nocturne {
         header
     }
 
-    fn deck(&self, cx: &Context<Self>, left: f32, top: f32, w: f32, h: f32) -> Div {
+    fn deck(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        left: f32,
+        top: f32,
+        w: f32,
+        h: f32,
+    ) -> Div {
         let lib = &self.library;
         let mut layer = div().absolute().size_full();
         let count = lib.order.len();
@@ -262,82 +270,112 @@ impl Nocturne {
                     )
                 });
             let shape = col()
+                .relative()
                 .w_full()
                 .flex_1()
+                .min_h_0()
                 .overflow_hidden()
-                .child(sculpture::cover(id, self.phase, self.beat * focus));
+                .items_center()
+                .justify_center();
+            let shape = match self.covers.get(track, window, cx) {
+                cover::Display::Picture(cover) => shape
+                    .child(
+                        img(cover.backdrop)
+                            .absolute()
+                            .inset_0()
+                            .size_full()
+                            .object_fit(ObjectFit::Cover)
+                            .opacity(0.38),
+                    )
+                    .child(
+                        img(cover.image)
+                            .absolute()
+                            .inset_0()
+                            .size_full()
+                            .object_fit(ObjectFit::Contain),
+                    ),
+                cover::Display::Animation => {
+                    shape.child(sculpture::cover(id, self.phase, self.beat * focus))
+                }
+                cover::Display::Placeholder => {
+                    shape.child(icon("music", th * 0.19).text_color(rgb(DIM)))
+                }
+            };
             let ink = (74. + 150. * focus) as u32 * 0x010101;
-            let tile =
-                col()
-                    .id((
-                        "cover",
-                        slot.unsigned_abs() as usize * 2 + usize::from(slot < 0),
-                    ))
-                    .absolute()
-                    .left(px(x))
-                    .top(px(y))
-                    .w(px(tw))
-                    .h(px(th))
-                    .bg(gradient(0x282828, 0x080808))
-                    .rounded(px(6.))
-                    .overflow_hidden()
-                    .shadow(vec![BoxShadow {
-                        color: rgba(0x000000ce).into(),
-                        offset: point(px(7.), px(7.)),
-                        blur_radius: px(24.),
-                        spread_radius: px(2.),
-                    }])
-                    .border_1()
-                    .border_color(rgb(ink))
-                    .cursor_pointer()
-                    .hover(|el| el.border_color(rgb(WHITE)))
-                    .opacity(opacity)
-                    .child(shape)
-                    .child(caption)
-                    .when(z > 0., |el| {
-                        el.child(
-                            div()
-                                .absolute()
-                                .inset_0()
-                                .bg(rgba((z * 26.).min(124.) as u32)),
-                        )
-                    })
-                    .when(slot == 0, |d| {
-                        d.child(
-                            row().absolute().top(px(15.)).left(px(17.)).child(
-                                mono(11., GREY).child(format!("{:02} / {:02}", i + 1, count)),
+            let tile = col()
+                .id((
+                    "cover",
+                    slot.unsigned_abs() as usize * 2 + usize::from(slot < 0),
+                ))
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .w(px(tw))
+                .h(px(th))
+                .bg(gradient(0x282828, 0x080808))
+                .rounded(px(6.))
+                .overflow_hidden()
+                .shadow(vec![BoxShadow {
+                    color: rgba(0x000000ce).into(),
+                    offset: point(px(7.), px(7.)),
+                    blur_radius: px(24.),
+                    spread_radius: px(2.),
+                }])
+                .border_1()
+                .border_color(rgb(ink))
+                .cursor_pointer()
+                .hover(|el| el.border_color(rgb(WHITE)))
+                .opacity(opacity)
+                .child(shape)
+                .child(caption)
+                .when(z > 0., |el| {
+                    el.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .bg(rgba((z * 26.).min(124.) as u32)),
+                    )
+                })
+                .when(slot == 0, |d| {
+                    d.child(
+                        row().absolute().top(px(15.)).left(px(17.)).child(
+                            mono(11., WHITE)
+                                .px_1()
+                                .rounded_sm()
+                                .bg(rgba(0x000000b0))
+                                .child(format!("{:02} / {:02}", i + 1, count)),
+                        ),
+                    )
+                })
+                .when(slot == 0, |d| {
+                    d.child(
+                        row()
+                            .absolute()
+                            .bottom(px((label_h - 20.) * 0.5))
+                            .right(px(18.))
+                            .child(
+                                icon(
+                                    if self.audio.playing() {
+                                        "waves"
+                                    } else {
+                                        "play"
+                                    },
+                                    20.,
+                                )
+                                .text_color(rgb(WHITE)),
                             ),
-                        )
-                    })
-                    .when(slot == 0, |d| {
-                        d.child(
-                            row()
-                                .absolute()
-                                .bottom(px((label_h - 20.) * 0.5))
-                                .right(px(18.))
-                                .child(
-                                    icon(
-                                        if self.audio.playing() {
-                                            "waves"
-                                        } else {
-                                            "play"
-                                        },
-                                        20.,
-                                    )
-                                    .text_color(rgb(WHITE)),
-                                ),
-                        )
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.command(
-                            if slot == 0 {
-                                Cmd::Toggle
-                            } else {
-                                Cmd::Choose(id)
-                            },
-                            cx,
-                        )
-                    }));
+                    )
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.command(
+                        if slot == 0 {
+                            Cmd::Toggle
+                        } else {
+                            Cmd::Choose(id)
+                        },
+                        cx,
+                    )
+                }));
             let mirror = div()
                 .absolute()
                 .left(px(x))
@@ -676,7 +714,7 @@ impl Render for Nocturne {
                 .child(self.header(window, cx, left, top));
             if self.page == Page::Playing {
                 root = root
-                    .child(self.deck(cx, left, top, tw, th))
+                    .child(self.deck(window, cx, left, top, tw, th))
                     .child(div().flex_1());
             } else {
                 root = root.child(self.list(left, top, cx));
@@ -875,7 +913,7 @@ impl Nocturne {
                 uniform_list(
                     "tracks",
                     count,
-                    cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+                    cx.processor(move |this, range: std::ops::Range<usize>, window, cx| {
                         range
                             .map(|i| {
                                 let base = row()
@@ -915,6 +953,20 @@ impl Nocturne {
                                 };
                                 let t = &lib.tracks[id];
                                 let selected = id == lib.current();
+                                let thumbnail = match this.covers.get(t, window, cx) {
+                                    cover::Display::Picture(cover) => img(cover.image)
+                                        .size(px(42.))
+                                        .object_fit(ObjectFit::Cover)
+                                        .rounded(px(3.))
+                                        .into_any_element(),
+                                    _ => row()
+                                        .size(px(42.))
+                                        .justify_center()
+                                        .rounded(px(3.))
+                                        .bg(rgb(OVER))
+                                        .child(icon("music", 18.))
+                                        .into_any_element(),
+                                };
                                 let mut line = base
                                     .when(selected, |d| d.bg(gradient(0x222222, 0x131313)))
                                     .child(
@@ -927,6 +979,7 @@ impl Nocturne {
                                                 )
                                             }),
                                     )
+                                    .child(thumbnail)
                                     .child(
                                         col()
                                             .flex_1()

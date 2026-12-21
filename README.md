@@ -1,6 +1,6 @@
 # Nocturne
 
-A local music player in Rust and GPUI, styled after the 2008 Xbox 360 NXE dashboard. The covers are procedural 3D surfaces. A depth buffer, directional lighting, and the level of the decoded audio determine which ASCII glyphs appear each frame. Five short original instrumentals are embedded in the binary.
+A local music player in Rust and GPUI, styled after the 2008 Xbox 360 NXE dashboard. Browse your own cover art, play local files offline, or switch to a full-screen ASCII visualizer. The five original instrumentals bundled with Nocturne are coverless MP3s.
 
 ![Nocturne playing Static Bloom on the Linux desktop](docs/dashboard.png)
 
@@ -15,14 +15,33 @@ Open **Add Music**, click a file, or navigate to a directory and choose **Add th
 - Drag the timeline to seek. Click the speaker to mute. Repeat cycles through off, all, and one. A small dot marks an enabled mode.
 - Common formats include MP3, FLAC, WAV, Ogg Vorbis and compatible M4A files. Actual support depends on the container, codec, and available tags. Protected files are unsupported.
 
+## Cover art
+
+Now Playing, Music Library and Play Queue use embedded artwork, preferring the front cover. If there’s no readable picture, Nocturne looks beside the audio file for an image with the same base name, then checks `cover`, `folder`, `front` and `album` in order. Names are case-insensitive. JPEG, PNG, GIF and WebP files are supported.
+
+Only an MP3 with no usable artwork gets an animated 3D ASCII cover in Now Playing. The shape rotates and reacts to the audio level. Other tracks without artwork get a static music note. The animated dashboard background and full-screen visualizer work with every format.
+
+![An imported library with an embedded MP3 cover, animated MP3 fallback and FLAC folder artwork](docs/cover-art.png)
+
 ## Discord Rich Presence
 
 With the Discord desktop app open, start a track to share **Listening to Nocturne**. Sharing is on by default. Press **D** to switch it off or back on. Nocturne remembers your choice. Discord’s Activity Privacy settings control who can see it.
 
 - The activity shows the title, artist and playback timer. Hover over the large cover for the album name. The small badge is the `nocturne` asset from application `1584360934338728018`. No bot token or separate login is needed.
 - Pausing, stopping or disabling sharing clears the activity. Nocturne reconnects if Discord starts later. Playback works with Discord closed.
-- While connected, Nocturne sends the current track’s artist and title to Apple’s iTunes Search API to find a public cover. It compares artist, song and album tags and caches results for the session. Untagged tracks can display a filename as their title. Discord cannot display embedded artwork directly. Nocturne never uploads your audio or embedded images.
-- Demo tracks, unknown artists and unmatched songs use a still of their ASCII cover. Set `NOCTURNE_COVER_LOOKUP=0` before launch to always use ASCII art and skip Apple lookups while keeping Rich Presence enabled.
+- Discord needs a public image URL. While connected, Nocturne looks up the current artist and title with Apple’s iTunes Search API, compares artist, song and album tags and caches the result. A missing title can fall back to the filename. Set `NOCTURNE_COVER_LOOKUP=0` before launch to skip Apple lookups.
+- Nocturne never uploads your audio, embedded pictures or folder art. A catalog image can differ from a local edition. If no public cover is available, Discord shows a music note. The five bundled tracks use stills of their own ASCII covers.
+
+### Custom Discord artwork
+
+For an exact match, put a public HTTPS image URL for the track or its album folder in `covers.json` next to `library.json` (see [Local data](#local-data-and-development)), then restart Nocturne. Use full paths as recorded in your library. The track entry takes priority over its folder. Either entry skips the Apple lookup. Only use URLs you want to share publicly.
+
+```json
+{
+  "/home/lee/Music/Orbit": "https://example.org/album.jpg",
+  "/home/lee/Music/Orbit/01.mp3": "https://example.org/single.jpg"
+}
+```
 
 ## Linux
 

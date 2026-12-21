@@ -1,12 +1,45 @@
 use reqwest::{Url, blocking::Client};
 use serde::Deserialize;
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
+    fs,
     io::Read,
+    path::{Path, PathBuf},
     sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
+
+// These URLs are explicitly provided by the listener. Never publish paths,
+// read URL files from imported folders, or upload embedded pictures.
+#[derive(Default)]
+pub(super) struct Overrides(HashMap<PathBuf, String>);
+impl Overrides {
+    pub fn load() -> Self {
+        dirs::data_local_dir()
+            .and_then(|dir| fs::read(dir.join("nocturne/covers.json")).ok())
+            .and_then(|data| serde_json::from_slice(&data).ok())
+            .map(Self)
+            .unwrap_or_default()
+    }
+
+    pub fn get(&self, path: &Path) -> Option<&str> {
+        [Some(path), path.parent()]
+            .into_iter()
+            .flatten()
+            .find_map(|key| {
+                let value = self.0.get(key)?;
+                let url = Url::parse(value).ok()?;
+                (url.scheme() == "https"
+                    && url.host_str().is_some()
+                    && url.username().is_empty()
+                    && url.password().is_none()
+                    && url.as_str().len() <= 256
+                    && url.as_str() == value)
+                    .then_some(value.as_str())
+            })
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Query {
@@ -134,6 +167,27 @@ impl Catalog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exact_public_url_wins_over_folder_and_rejects_private_references() {
+        let path = Path::new("/Music/Album/Track.mp3");
+        let mut urls = Overrides::default();
+        for bad in [
+            "file:///tmp/cover.jpg",
+            "https://me:password@example.org/art",
+            "http://example.org/a",
+        ] {
+            urls.0.insert(path.into(), bad.to_owned());
+            assert!(urls.get(path).is_none());
+        }
+        let album = "https://example.org/album.png";
+        let track = "https://example.org/track.jpg";
+        urls.0.insert(path.parent().unwrap().into(), album.into());
+        assert_eq!(urls.get(path), Some(album));
+        urls.0.insert(path.into(), track.into());
+        assert_eq!(urls.get(path), Some(track));
+        assert!(urls.get(Path::new("/Music/Other/Track.mp3")).is_none());
+    }
 
     #[test]
     fn prefers_matching_album_and_checks_artist_and_host() {

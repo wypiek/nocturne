@@ -1,4 +1,5 @@
 mod audio;
+mod cover;
 mod discord;
 mod icons;
 mod library;
@@ -58,6 +59,7 @@ struct Nocturne {
     input: FocusHandle,
     library: Library,
     audio: Player,
+    covers: cover::Cache,
     page: Page,
     immersive: bool,
 
@@ -86,6 +88,7 @@ impl Nocturne {
             input,
             library,
             audio: Player::default(),
+            covers: cover::Cache::default(),
             page: Page::Playing,
             immersive: false,
             motion: 0.,
@@ -147,6 +150,7 @@ impl Nocturne {
                             cx.notify();
                         }
                         let stage = this.page == Page::Playing;
+                        this.audio.check_playback_started(&this.library);
                         let playing = this.audio.playing();
                         this.phase += dt * if playing { 1. } else { 0.25 };
                         this.beat += (this.audio.level() - this.beat) * (dt * 9.).min(1.);

@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 gpui = "0.2.2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 reqwest = { package = "zed-reqwest", version = "0.12.15-zed", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
 rodio = { version = "0.21.1", default-features = false, features = ["playback", "symphonia-all"] }
 lofty = "0.22"
@@ -20,3 +21,6 @@ libc = "=0.2.189" # newer libc removed ENOATTR, used by GPUI via xattr 0.2
 
 [profile.dev]
 debug = 0
+
+[dev-dependencies]
+tempfile = "3"

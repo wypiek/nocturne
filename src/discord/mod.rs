@@ -2,10 +2,11 @@ mod artwork;
 mod ipc;
 
 use crate::library::Library;
-use artwork::{Catalog, Query};
+use artwork::{Catalog, Overrides, Query};
 use ipc::Client;
 use serde_json::{Value, json};
 use std::{
+    path::PathBuf,
     sync::mpsc::{self, Receiver, Sender},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -17,6 +18,7 @@ const COVERS: &str = "https://raw.githubusercontent.com/wypiek/nocturne/main/doc
 
 struct Playing {
     tags: Query,
+    path: Option<PathBuf>,
     start: u64,
     duration: u64,
     fallback: String,
@@ -41,9 +43,14 @@ impl Playing {
         };
         Self {
             tags,
+            path: track.path.clone(),
             start: now.saturating_sub(position).as_secs(),
             duration: track.duration.as_secs(),
-            fallback: format!("{COVERS}/{}.png", lib.current() % 5),
+            fallback: if track.path.is_none() {
+                format!("{COVERS}/{}.png", lib.current())
+            } else {
+                format!("{COVERS}/music.png")
+            },
             lookup: track.path.is_some()
                 && track.artist != "Unknown artist"
                 && std::env::var_os("NOCTURNE_COVER_LOOKUP").is_none_or(|v| v != "0"),
@@ -103,6 +110,7 @@ impl Presence {
 fn worker(rx: Receiver<Option<Playing>>) {
     let mut current: Option<Playing> = None;
     let mut catalog = Catalog::default();
+    let covers = Overrides::load();
     let mut client: Option<Client> = None;
     let mut last_attempt = None::<Instant>;
     let mut published = None;
@@ -148,12 +156,18 @@ fn worker(rx: Receiver<Option<Playing>>) {
             published = None;
             continue;
         }
-        let image = if song.lookup {
-            catalog.cover(&song.tags)
-        } else {
-            None
-        };
-        let cover = image.unwrap_or(&song.fallback);
+        let cover = song
+            .path
+            .as_deref()
+            .and_then(|path| covers.get(path))
+            .or_else(|| {
+                if song.lookup {
+                    catalog.cover(&song.tags)
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(&song.fallback);
         let activity = song.activity(cover);
         if published.as_ref() != Some(&activity) {
             if rpc.publish(activity.clone()).is_ok() {

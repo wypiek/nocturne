@@ -22,7 +22,7 @@ fn decode(lib: &Library) -> Result<Audio> {
             Decoder::builder()
                 .with_data(Cursor::new(data))
                 .with_byte_len(data.len() as u64)
-                .with_hint("ogg")
+                .with_hint("mp3")
                 .build()?,
         ))
     }
@@ -75,6 +75,7 @@ pub struct Player {
     level: Arc<AtomicU32>,
     pub muted: bool,
     presence: crate::discord::Presence,
+    awaiting_playback: bool,
 }
 
 impl Player {
@@ -102,14 +103,28 @@ impl Player {
         }
     }
     pub fn sync_presence(&mut self, lib: &Library) {
-        if self.playing() {
-            self.presence.update(lib, self.position());
-        } else {
+        self.awaiting_playback = false;
+        if !self.playing() || lib.discord_disabled {
             self.presence.clear();
+            return;
+        }
+        // Some devices fill the initial output buffer, then stall briefly while
+        // opening. Wait for continuous playback before setting Discord's clock.
+        let position = self.position();
+        if position < Duration::from_millis(400).min(lib.track().duration / 2) {
+            self.awaiting_playback = true;
+        } else {
+            self.presence.update(lib, position);
+        }
+    }
+    pub fn check_playback_started(&mut self, lib: &Library) {
+        if self.awaiting_playback {
+            self.sync_presence(lib);
         }
     }
     pub fn stop(&mut self) {
         self.sink = None;
+        self.awaiting_playback = false;
         self.presence.clear();
     }
     pub fn start(&mut self, lib: &Library, paused: bool) -> Result<()> {

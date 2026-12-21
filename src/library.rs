@@ -10,11 +10,11 @@ use std::{
 use walkdir::WalkDir;
 
 pub static DEMOS: [&[u8]; 5] = [
-    include_bytes!("../assets/0.ogg"),
-    include_bytes!("../assets/1.ogg"),
-    include_bytes!("../assets/2.ogg"),
-    include_bytes!("../assets/3.ogg"),
-    include_bytes!("../assets/4.ogg"),
+    include_bytes!("../assets/0.mp3"),
+    include_bytes!("../assets/1.mp3"),
+    include_bytes!("../assets/2.mp3"),
+    include_bytes!("../assets/3.mp3"),
+    include_bytes!("../assets/4.mp3"),
 ];
 
 #[derive(Serialize, Deserialize)]
@@ -126,7 +126,7 @@ impl Default for Library {
             title: title.into(),
             artist: "Phase Index".into(),
             album: "Slow Orbit".into(),
-            format: "OGG".into(),
+            format: "MP3".into(),
             rate: 44100,
             duration: Duration::from_secs(seconds),
         })
@@ -159,6 +159,10 @@ impl Library {
                 .any(|(i, t)| t.path.is_none() && i >= DEMOS.len())
         {
             return None;
+        }
+        // Older libraries stored the format of the previous bundled recordings.
+        for track in lib.tracks.iter_mut().filter(|t| t.path.is_none()) {
+            track.format = "MP3".into();
         }
         lib.volume = lib.volume.clamp(0., 1.);
         lib.scene %= 3;
@@ -294,7 +298,7 @@ mod import_tests {
     #[test]
     fn importing_a_folder_and_file_deduplicates_and_replaces_samples() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-        let tracks = scan(vec![root.join("1.ogg"), root], HashSet::new());
+        let tracks = scan(vec![root.join("1.mp3"), root], HashSet::new());
         assert_eq!(tracks.len(), DEMOS.len());
         assert!(
             tracks
