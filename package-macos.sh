@@ -9,8 +9,11 @@ if [[ ${1:-} == --universal ]]; then
     for arch in aarch64 x86_64; do
         cargo build --release --locked --features gpui/runtime_shaders --target "$arch-apple-darwin"
     done
+fi
+if [[ ${1:-} == --universal || ${1:-} == --assemble-universal ]]; then
     lipo -create "$target"/{aarch64,x86_64}-apple-darwin/release/nocturne -output "$out/nocturne-universal"
-    lipo -verify_arch arm64 x86_64 "$out/nocturne-universal"
+    lipo "$out/nocturne-universal" -verify_arch arm64 x86_64
+    lipo -archs "$out/nocturne-universal"
     executable="$out/nocturne-universal"
     platform=universal
 else
@@ -20,7 +23,7 @@ else
 fi
 app="$out/Nocturne.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$executable" "$app/Contents/MacOS/nocturne"
+install -m 755 "$executable" "$app/Contents/MacOS/nocturne"
 cp assets/*-OFL.txt "$app/Contents/Resources/"
 cat >"$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -56,6 +59,12 @@ trap 'rm -rf "$stage"' EXIT
 ditto "$app" "$stage/Nocturne.app"
 ln -s /Applications "$stage/Applications"
 dmg="$out/Nocturne-$version-macOS-$platform.dmg"
-hdiutil create -ov -format UDZO -volname Nocturne -srcfolder "$stage" "$dmg"
+for attempt in 1 2 3; do
+    if hdiutil create -ov -fs HFS+ -format UDZO -volname Nocturne -srcfolder "$stage" "$dmg"; then
+        break
+    fi
+    if [[ $attempt == 3 ]]; then exit 1; fi
+    sleep 3
+done
 hdiutil verify "$dmg"
 echo "Built $dmg"

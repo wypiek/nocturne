@@ -9,19 +9,48 @@ permissions:
   contents: read
 
 jobs:
-  package:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     env:
       MACOSX_DEPLOYMENT_TARGET: "12.0"
       CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
       CARGO_PROFILE_RELEASE_STRIP: debuginfo
+      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - run: ./package-macos.sh --universal
+      - run: rustup target add "$TARGET"
+      - run: cargo build --release --locked --features gpui/runtime_shaders --target "$TARGET"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/nocturne
+          retention-days: 1
+          if-no-files-found: error
+
+  package:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: binary-aarch64-apple-darwin
+          path: target/aarch64-apple-darwin/release
+      - uses: actions/download-artifact@v4
+        with:
+          name: binary-x86_64-apple-darwin
+          path: target/x86_64-apple-darwin/release
+      - run: ./package-macos.sh --assemble-universal
       - uses: actions/upload-artifact@v4
         with:
           name: Nocturne-macOS
