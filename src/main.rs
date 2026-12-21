@@ -1,4 +1,5 @@
 mod audio;
+mod discord;
 mod icons;
 mod library;
 mod reflection;
@@ -34,6 +35,7 @@ enum Bar {
 enum Cmd {
     Page(Page),
     Toggle,
+    Discord,
     Next,
     Prev,
     Shuffle,
@@ -315,6 +317,18 @@ impl Nocturne {
                     Repeat::One => Repeat::Off,
                 }
             }
+            Cmd::Discord => {
+                lib.discord_disabled = !lib.discord_disabled;
+                self.audio.sync_presence(lib);
+                let message = if lib.discord_disabled {
+                    "Discord Rich Presence off"
+                } else {
+                    "Discord Rich Presence on"
+                };
+                let save = lib.save();
+                self.inform(message);
+                self.check(save);
+            }
             Cmd::Mute => {
                 self.audio.muted = !self.audio.muted;
                 self.audio.volume(lib.volume);
@@ -467,6 +481,7 @@ impl Nocturne {
             "s" => Cmd::Shuffle,
             "r" => Cmd::Repeat,
             "m" => Cmd::Mute,
+            "d" if !cmd && !event.is_held => Cmd::Discord,
             "v" => Cmd::Scene,
             "f" if self.page == Page::Playing => Cmd::Focus,
             "escape" | "1" => Cmd::Page(Page::Playing),

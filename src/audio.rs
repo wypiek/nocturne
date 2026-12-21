@@ -74,6 +74,7 @@ pub struct Player {
     stream: Option<OutputStream>,
     level: Arc<AtomicU32>,
     pub muted: bool,
+    presence: crate::discord::Presence,
 }
 
 impl Player {
@@ -100,11 +101,24 @@ impl Player {
             s.set_volume(if self.muted { 0. } else { v * v });
         }
     }
+    pub fn sync_presence(&mut self, lib: &Library) {
+        if self.playing() {
+            self.presence.update(lib, self.position());
+        } else {
+            self.presence.clear();
+        }
+    }
     pub fn stop(&mut self) {
         self.sink = None;
+        self.presence.clear();
     }
     pub fn start(&mut self, lib: &Library, paused: bool) -> Result<()> {
-        self.stop();
+        self.sink = None;
+        let result = self.load(lib, paused);
+        self.sync_presence(lib);
+        result
+    }
+    fn load(&mut self, lib: &Library, paused: bool) -> Result<()> {
         let source = decode(lib).context("Cannot read this track")?;
         if self.stream.is_none() {
             let mut stream =
@@ -136,8 +150,9 @@ impl Player {
                     s.pause()
                 }
             }
-            _ => self.start(lib, false)?,
+            _ => return self.start(lib, false),
         }
+        self.sync_presence(lib);
         Ok(())
     }
     pub fn seek(&mut self, lib: &Library, pos: Duration) -> Result<()> {
@@ -152,7 +167,9 @@ impl Player {
             .as_ref()
             .unwrap()
             .try_seek(pos.min(end))
-            .map_err(|e| anyhow::anyhow!("Cannot seek this track ({e})"))
+            .map_err(|e| anyhow::anyhow!("Cannot seek this track ({e})"))?;
+        self.sync_presence(lib);
+        Ok(())
     }
 }
 
@@ -173,7 +190,10 @@ mod tests {
     #[test]
     #[ignore = "requires audio output"]
     fn audio_device() {
-        let lib = Library::default();
+        let lib = Library {
+            discord_disabled: true,
+            ..Library::default()
+        };
         let mut p = Player::default();
         p.start(&lib, false).unwrap();
         std::thread::sleep(Duration::from_millis(480));

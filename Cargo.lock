@@ -3539,6 +3539,7 @@ dependencies = [
  "serde_json",
  "ttf-parser 0.25.1",
  "walkdir",
+ "zed-reqwest",
 ]
 
 [[package]]
@@ -7589,6 +7590,7 @@ dependencies = [
  "base64",
  "bytes",
  "encoding_rs",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "h2",

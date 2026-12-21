@@ -15,6 +15,15 @@ Open **Add Music**, click a file, or navigate to a directory and choose **Add th
 - Drag the timeline to seek. Click the speaker to mute. Repeat cycles through off, all, and one. A small dot marks an enabled mode.
 - Common formats include MP3, FLAC, WAV, Ogg Vorbis and compatible M4A files. Actual support depends on the container, codec, and available tags. Protected files are unsupported.
 
+## Discord Rich Presence
+
+With the Discord desktop app open, start a track to share **Listening to Nocturne**. Sharing is on by default. Press **D** to switch it off or back on. Nocturne remembers your choice. Discord’s Activity Privacy settings control who can see it.
+
+- The activity shows the title, artist and playback timer. Hover over the large cover for the album name. The small badge is the `nocturne` asset from application `1584360934338728018`. No bot token or separate login is needed.
+- Pausing, stopping or disabling sharing clears the activity. Nocturne reconnects if Discord starts later. Playback works with Discord closed.
+- While connected, Nocturne sends the current track’s artist and title to Apple’s iTunes Search API to find a public cover. It compares artist, song and album tags and caches results for the session. Untagged tracks can display a filename as their title. Discord cannot display embedded artwork directly. Nocturne never uploads your audio or embedded images.
+- Demo tracks, unknown artists and unmatched songs use a still of their ASCII cover. Set `NOCTURNE_COVER_LOOKUP=0` before launch to always use ASCII art and skip Apple lookups while keeping Rich Presence enabled.
+
 ## Linux
 
 For the prebuilt x86-64 archive, unpack it and run `./nocturne`. It was built on Debian 13 and requires glibc 2.39 or newer. You need a graphical desktop with Vulkan support, ALSA output (including PipeWire or PulseAudio through ALSA), libxcb, libxkbcommon and libxkbcommon-x11. Use a source build if your distribution ships an older glibc.
@@ -52,6 +61,7 @@ The script builds for the Mac running it and creates a local, ad-hoc signed app 
 | Shift + ← / → | Seek five seconds |
 | Shift + ↑ / ↓ | Adjust volume |
 | S / R / M | Shuffle, repeat, mute |
+| D | Toggle Discord Rich Presence |
 | 1 / 2 / 3 | Now Playing, Music Library, Play Queue |
 | Ctrl or Cmd + O | Add Music |
 | / or Ctrl or Cmd + F | Search title, artist or album. Enter plays the first result |
@@ -62,7 +72,7 @@ The script builds for the Mac running it and creates a local, ad-hoc signed app 
 
 ## Local data and development
 
-The app keeps the library index, queue, selection, volume, repeat, shuffle and last scene in a local JSON file. It references the original paths. If you move a file, remove the old entry and import the new location. On Linux the file lives under `$XDG_DATA_HOME/nocturne/library.json`, normally `~/.local/share/nocturne/library.json`. On macOS it lives under `~/Library/Application Support/nocturne/library.json`. The app uses no accounts or network services.
+The app keeps the library index, queue, selection, volume, repeat, shuffle, Discord preference and last scene in a local JSON file. It references the original paths. If you move a file, remove the old entry and import the new location. On Linux the file lives under `$XDG_DATA_HOME/nocturne/library.json`, normally `~/.local/share/nocturne/library.json`. On macOS it lives under `~/Library/Application Support/nocturne/library.json`. Local playback requires no account or internet connection.
 
 ```sh
 cargo test --locked

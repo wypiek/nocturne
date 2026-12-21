@@ -107,6 +107,8 @@ pub struct Library {
     pub repeat: Repeat,
     pub volume: f32,
     pub scene: usize,
+    #[serde(default)]
+    pub discord_disabled: bool,
 }
 
 impl Default for Library {
@@ -137,6 +139,7 @@ impl Default for Library {
             repeat: Repeat::Off,
             volume: 0.72,
             scene: 0,
+            discord_disabled: false,
         }
     }
 }
